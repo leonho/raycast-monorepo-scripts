@@ -1,0 +1,89 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "monorepo-scripts",
+  "title": "Monorepo Scripts",
+  "description": "Run scripts from any JavaScript/TypeScript monorepo (pnpm, npm, yarn, bun)",
+  "icon": "extension-icon.png",
+  "author": "llch",
+  "categories": ["Developer Tools", "Productivity"],
+  "license": "MIT",
+  "keywords": ["pnpm", "npm", "yarn", "bun", "monorepo", "scripts", "workspace", "package"],
+  "commands": [
+    {
+      "name": "run-script",
+      "title": "Run Script",
+      "subtitle": "Monorepo",
+      "description": "Browse and execute scripts from your monorepo workspaces",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "projectRoot",
+      "type": "directory",
+      "required": true,
+      "title": "Project Root",
+      "description": "Root directory of your monorepo"
+    },
+    {
+      "name": "packageManager",
+      "type": "dropdown",
+      "required": false,
+      "title": "Package Manager",
+      "description": "Auto-detect from lockfile or specify manually",
+      "default": "auto",
+      "data": [
+        { "title": "Auto-detect", "value": "auto" },
+        { "title": "pnpm", "value": "pnpm" },
+        { "title": "npm", "value": "npm" },
+        { "title": "yarn", "value": "yarn" },
+        { "title": "bun", "value": "bun" }
+      ]
+    },
+    {
+      "name": "terminalApp",
+      "type": "dropdown",
+      "required": false,
+      "title": "Terminal App",
+      "description": "Which terminal app to use for running scripts",
+      "default": "ghostty",
+      "data": [
+        { "title": "Ghostty", "value": "ghostty" },
+        { "title": "iTerm", "value": "iterm" },
+        { "title": "Terminal", "value": "terminal" },
+        { "title": "Warp", "value": "warp" }
+      ]
+    },
+    {
+      "name": "showRootScripts",
+      "type": "checkbox",
+      "required": false,
+      "title": "Show Root Scripts",
+      "description": "Include scripts from root package.json",
+      "default": true,
+      "label": "Show root package.json scripts"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.83.0",
+    "@raycast/utils": "^1.17.0",
+    "fast-glob": "^3.3.2",
+    "yaml": "^2.6.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "22.9.0",
+    "@types/react": "18.3.12",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.3"
+  },
+  "scripts": {
+    "build": "ray build --skip-types -e dist -o dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
