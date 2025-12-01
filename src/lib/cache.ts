@@ -2,13 +2,22 @@ import { LocalStorage } from "@raycast/api";
 import type { CachedData, PackageManager, Workspace } from "./types";
 import { scanWorkspaces, getPackageJsonChecksums, isCacheValid } from "./workspace-scanner";
 
-const CACHE_KEY = "monorepo-scripts-cache";
+/**
+ * Generate a cache key scoped to a specific project.
+ * This allows each project to have its own cached workspace data.
+ */
+function getCacheKey(projectPath: string): string {
+  // Use a hash-like key based on the path to avoid special characters
+  const sanitized = projectPath.replace(/[^a-zA-Z0-9]/g, "_");
+  return `monorepo-cache-${sanitized}`;
+}
 
 /**
- * Load cached workspace data from LocalStorage.
+ * Load cached workspace data from LocalStorage for a specific project.
  */
-export async function loadCache(): Promise<CachedData | null> {
-  const cached = await LocalStorage.getItem<string>(CACHE_KEY);
+export async function loadCache(projectPath: string): Promise<CachedData | null> {
+  const cacheKey = getCacheKey(projectPath);
+  const cached = await LocalStorage.getItem<string>(cacheKey);
   if (!cached) {
     return null;
   }
@@ -21,17 +30,19 @@ export async function loadCache(): Promise<CachedData | null> {
 }
 
 /**
- * Save workspace data to LocalStorage.
+ * Save workspace data to LocalStorage for a specific project.
  */
-export async function saveCache(data: CachedData): Promise<void> {
-  await LocalStorage.setItem(CACHE_KEY, JSON.stringify(data));
+export async function saveCache(projectPath: string, data: CachedData): Promise<void> {
+  const cacheKey = getCacheKey(projectPath);
+  await LocalStorage.setItem(cacheKey, JSON.stringify(data));
 }
 
 /**
- * Clear the cache.
+ * Clear the cache for a specific project.
  */
-export async function clearCache(): Promise<void> {
-  await LocalStorage.removeItem(CACHE_KEY);
+export async function clearCache(projectPath: string): Promise<void> {
+  const cacheKey = getCacheKey(projectPath);
+  await LocalStorage.removeItem(cacheKey);
 }
 
 /**
@@ -51,7 +62,7 @@ export async function getWorkspaces(
 ): Promise<{ workspaces: Workspace[]; fromCache: boolean }> {
   // Try to use cache
   if (!forceRefresh) {
-    const cache = await loadCache();
+    const cache = await loadCache(projectRoot);
     if (cache && isCacheValid(cache, projectRoot, manager)) {
       // Filter out root if not requested
       const workspaces = includeRoot
@@ -74,7 +85,7 @@ export async function getWorkspaces(
     checksums,
   };
 
-  await saveCache(cacheData);
+  await saveCache(projectRoot, cacheData);
 
   return { workspaces, fromCache: false };
 }

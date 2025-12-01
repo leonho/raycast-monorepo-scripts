@@ -15,16 +15,16 @@
       "subtitle": "Monorepo",
       "description": "Browse and execute scripts from your monorepo workspaces",
       "mode": "view"
+    },
+    {
+      "name": "add-project",
+      "title": "Add Project",
+      "subtitle": "Monorepo",
+      "description": "Add a new monorepo project",
+      "mode": "view"
     }
   ],
   "preferences": [
-    {
-      "name": "projectRoot",
-      "type": "directory",
-      "required": true,
-      "title": "Project Root",
-      "description": "Root directory of your monorepo"
-    },
     {
       "name": "packageManager",
       "type": "dropdown",

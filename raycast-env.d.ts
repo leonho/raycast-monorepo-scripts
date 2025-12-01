@@ -8,8 +8,6 @@
 /* eslint-disable @typescript-eslint/ban-types */
 
 type ExtensionPreferences = {
-  /** Project Root - Root directory of your monorepo */
-  "projectRoot": string,
   /** Package Manager - Auto-detect from lockfile or specify manually */
   "packageManager": "auto" | "pnpm" | "npm" | "yarn" | "bun",
   /** Terminal App - Which terminal app to use for running scripts */
@@ -24,10 +22,14 @@ declare type Preferences = ExtensionPreferences
 declare namespace Preferences {
   /** Preferences accessible in the `run-script` command */
   export type RunScript = ExtensionPreferences & {}
+  /** Preferences accessible in the `add-project` command */
+  export type AddProject = ExtensionPreferences & {}
 }
 
 declare namespace Arguments {
   /** Arguments passed to the `run-script` command */
   export type RunScript = {}
+  /** Arguments passed to the `add-project` command */
+  export type AddProject = {}
 }
 

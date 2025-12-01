@@ -2,8 +2,15 @@ import { LocalStorage } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useCallback } from "react";
 
-const RECENT_SCRIPTS_KEY = "recent-scripts";
 const MAX_RECENT_SCRIPTS = 10;
+
+/**
+ * Generate a recent scripts key scoped to a specific project.
+ */
+function getRecentScriptsKey(projectPath: string): string {
+  const sanitized = projectPath.replace(/[^a-zA-Z0-9]/g, "_");
+  return `recent-scripts-${sanitized}`;
+}
 
 /**
  * A recent script entry stored in LocalStorage.
@@ -24,34 +31,42 @@ export interface RecentScript {
 }
 
 /**
- * Hook to manage recent scripts history.
+ * Hook to manage recent scripts history, scoped per project.
  *
  * ★ Insight ─────────────────────────────────────
  * - Uses LocalStorage for persistence across sessions
+ * - Each project has its own recent scripts list
  * - Keeps only the last 10 scripts to avoid clutter
  * - Most recently used scripts appear first
  * - Automatically deduplicates (running same script updates timestamp)
  * ─────────────────────────────────────────────────
  */
-export function useRecentScripts() {
+export function useRecentScripts(projectPath: string | null) {
   const {
     data: recentScripts,
     isLoading,
     revalidate,
-  } = useCachedPromise(async () => {
-    const stored = await LocalStorage.getItem<string>(RECENT_SCRIPTS_KEY);
-    if (!stored) {
-      return [];
-    }
-    try {
-      return JSON.parse(stored) as RecentScript[];
-    } catch {
-      return [];
-    }
-  }, []);
+  } = useCachedPromise(
+    async (path: string | null) => {
+      if (!path) return [];
+      const key = getRecentScriptsKey(path);
+      const stored = await LocalStorage.getItem<string>(key);
+      if (!stored) {
+        return [];
+      }
+      try {
+        return JSON.parse(stored) as RecentScript[];
+      } catch {
+        return [];
+      }
+    },
+    [projectPath]
+  );
 
   const addRecentScript = useCallback(
     async (script: Omit<RecentScript, "lastUsed">) => {
+      if (!projectPath) return;
+
       const current = recentScripts || [];
 
       // Remove existing entry if present (to move it to top)
@@ -63,16 +78,19 @@ export function useRecentScripts() {
         ...filtered,
       ].slice(0, MAX_RECENT_SCRIPTS);
 
-      await LocalStorage.setItem(RECENT_SCRIPTS_KEY, JSON.stringify(updated));
+      const key = getRecentScriptsKey(projectPath);
+      await LocalStorage.setItem(key, JSON.stringify(updated));
       revalidate();
     },
-    [recentScripts, revalidate]
+    [projectPath, recentScripts, revalidate]
   );
 
   const clearRecentScripts = useCallback(async () => {
-    await LocalStorage.removeItem(RECENT_SCRIPTS_KEY);
+    if (!projectPath) return;
+    const key = getRecentScriptsKey(projectPath);
+    await LocalStorage.removeItem(key);
     revalidate();
-  }, [revalidate]);
+  }, [projectPath, revalidate]);
 
   return {
     recentScripts: recentScripts || [],

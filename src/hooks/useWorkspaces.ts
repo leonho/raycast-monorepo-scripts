@@ -5,7 +5,6 @@ import { detectPackageManager } from "../lib/package-managers";
 import type { Workspace, PackageManager, Script } from "../lib/types";
 
 interface Preferences {
-  projectRoot: string;
   packageManager: PackageManager | "auto";
   showRootScripts: boolean;
 }
@@ -20,21 +19,23 @@ interface UseWorkspacesResult {
 }
 
 /**
- * Hook to fetch and cache workspace data.
+ * Hook to fetch and cache workspace data for a specific project.
  *
  * ★ Insight ─────────────────────────────────────
  * - Uses Raycast's useCachedPromise for built-in caching and loading states
  * - Flattens scripts from all workspaces for easy filtering
  * - Detects package manager on first load, then uses cached value
+ * - Now accepts projectRoot as parameter to support multi-project
  * ─────────────────────────────────────────────────
  */
-export function useWorkspaces(forceRefresh = false): UseWorkspacesResult {
+export function useWorkspaces(projectRoot: string | null, forceRefresh = false): UseWorkspacesResult {
   const preferences = getPreferenceValues<Preferences>();
-  const { projectRoot, packageManager: preferredManager, showRootScripts } = preferences;
+  const { packageManager: preferredManager, showRootScripts } = preferences;
 
-  // Detect package manager
-  const detected = detectPackageManager(projectRoot, preferredManager);
-  const manager = detected.packageManager;
+  // Detect package manager (only if we have a project)
+  const manager = projectRoot
+    ? detectPackageManager(projectRoot, preferredManager).packageManager
+    : "pnpm";
 
   const {
     data,
@@ -42,7 +43,9 @@ export function useWorkspaces(forceRefresh = false): UseWorkspacesResult {
     error,
     revalidate,
   } = useCachedPromise(
-    async (root: string, pm: PackageManager, includeRoot: boolean, refresh: boolean) => {
+    async (root: string | null, pm: PackageManager, includeRoot: boolean, refresh: boolean) => {
+      if (!root) return [];
+
       const result = await getWorkspaces(root, pm, includeRoot, refresh);
 
       if (!result.fromCache) {

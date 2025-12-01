@@ -9,16 +9,18 @@ import {
   Toast,
   showHUD,
   Color,
+  LaunchType,
+  launchCommand,
 } from "@raycast/api";
 import { useState, useMemo, useCallback } from "react";
 import { useWorkspaces } from "./hooks/useWorkspaces";
-import { useRecentScripts, RecentScript } from "./hooks/useRecentScripts";
+import { useRecentScripts } from "./hooks/useRecentScripts";
+import { useProjects, Project } from "./hooks/useProjects";
 import { buildWorkspaceCommand, buildRootCommand } from "./lib/package-managers";
 import { runInTerminal, getFullCommand } from "./lib/terminal";
 import type { Script, PackageManager, TerminalApp } from "./lib/types";
 
 interface Preferences {
-  projectRoot: string;
   terminalApp: TerminalApp;
 }
 
@@ -68,52 +70,32 @@ function getScriptCommand(script: Script, packageManager: PackageManager): strin
 
 /**
  * Extract searchable keywords from a script name.
- * Splits on common delimiters (:, -, _) to enable flexible searching.
- *
- * e.g., "deploy:prod:functions" -> ["deploy", "prod", "functions"]
- *       "build-watch" -> ["build", "watch"]
- *       "test_unit" -> ["test", "unit"]
- *
- * ★ Insight ─────────────────────────────────────
- * - npm script naming conventions vary: colons for namespacing, dashes for words
- * - By splitting into individual tokens, users can search in any order
- * - "functions deploy" will match "deploy:prod:functions" because both tokens exist
- * ─────────────────────────────────────────────────
  */
 function getScriptKeywords(script: Script): string[] {
   const keywords: string[] = [];
 
-  // Split script name by common delimiters
   const scriptTokens = script.name.split(/[:\-_]+/).filter(Boolean);
   keywords.push(...scriptTokens);
 
-  // Also split workspace name (e.g., "@apps/web" -> ["apps", "web"])
   const workspaceTokens = script.workspaceName.split(/[@/:\-_]+/).filter(Boolean);
   keywords.push(...workspaceTokens);
 
-  // Add display name tokens
   const displayTokens = script.workspaceDisplayName.split(/[:\-_]+/).filter(Boolean);
   keywords.push(...displayTokens);
 
-  // Add category
   keywords.push(script.category);
-
-  // Add the full script name and workspace name for exact matches
   keywords.push(script.name);
   keywords.push(script.workspaceName);
   keywords.push(script.workspaceDisplayName);
 
-  // Add command content keywords (split and filter short tokens)
   const commandTokens = script.command.split(/\s+/).filter((t) => t.length > 2);
   keywords.push(...commandTokens);
 
-  // Deduplicate
   return [...new Set(keywords)];
 }
 
 /**
  * Format a relative time string from a timestamp.
- * e.g., "2m ago", "1h ago", "yesterday"
  */
 function formatRelativeTime(timestamp: number): string {
   const now = Date.now();
@@ -131,10 +113,20 @@ function formatRelativeTime(timestamp: number): string {
 }
 
 export default function Command() {
-  const { projectRoot, terminalApp } = getPreferenceValues<Preferences>();
+  const { terminalApp } = getPreferenceValues<Preferences>();
   const [forceRefresh, setForceRefresh] = useState(false);
-  const { workspaces, scripts, packageManager, isLoading, revalidate } = useWorkspaces(forceRefresh);
-  const { recentScripts, addRecentScript, clearRecentScripts } = useRecentScripts();
+
+  // Multi-project support
+  const { projects, selectedProject, removeProject, selectProject } = useProjects();
+
+  // Use selected project path
+  const currentProjectPath = selectedProject?.path || null;
+
+  const { workspaces, scripts, packageManager, isLoading, revalidate } = useWorkspaces(
+    currentProjectPath,
+    forceRefresh
+  );
+  const { recentScripts, addRecentScript, clearRecentScripts } = useRecentScripts(currentProjectPath);
 
   // Resolve recent scripts to full Script objects
   const resolvedRecentScripts = useMemo(() => {
@@ -158,7 +150,6 @@ export default function Command() {
       groups.set(script.category, existing);
     }
 
-    // Sort categories: apps first, then packages, then others, root last
     const sortOrder = ["apps", "packages", "workers"];
     const sortedEntries = Array.from(groups.entries()).sort(([a], [b]) => {
       if (a === "root") return 1;
@@ -176,10 +167,11 @@ export default function Command() {
 
   const handleRunInTerminal = useCallback(
     async (script: Script) => {
-      const command = getScriptCommand(script, packageManager);
-      await runInTerminal(command, projectRoot, terminalApp);
+      if (!currentProjectPath) return;
 
-      // Record in recent scripts
+      const command = getScriptCommand(script, packageManager);
+      await runInTerminal(command, currentProjectPath, terminalApp);
+
       await addRecentScript({
         id: `${script.workspacePath}:${script.name}`,
         scriptName: script.name,
@@ -190,12 +182,14 @@ export default function Command() {
 
       await showHUD(`Running ${script.workspaceDisplayName}:${script.name}`);
     },
-    [packageManager, projectRoot, terminalApp, addRecentScript]
+    [packageManager, currentProjectPath, terminalApp, addRecentScript]
   );
 
   const handleCopyCommand = async (script: Script) => {
+    if (!currentProjectPath) return;
+
     const command = getScriptCommand(script, packageManager);
-    const fullCommand = getFullCommand(command, projectRoot);
+    const fullCommand = getFullCommand(command, currentProjectPath);
     await Clipboard.copy(fullCommand);
     await showToast({
       style: Toast.Style.Success,
@@ -207,9 +201,59 @@ export default function Command() {
   const handleRefresh = async () => {
     setForceRefresh(true);
     revalidate();
-    // Reset force refresh after a short delay
     setTimeout(() => setForceRefresh(false), 100);
   };
+
+  const handleProjectChange = async (projectId: string) => {
+    if (projectId === "__add_project__") {
+      // Launch the Add Project command
+      await launchCommand({ name: "add-project", type: LaunchType.UserInitiated });
+      return;
+    }
+    if (projectId === "__remove_project__") {
+      // Remove currently selected project
+      if (selectedProject) {
+        await handleRemoveProject(selectedProject);
+      }
+      return;
+    }
+    await selectProject(projectId);
+  };
+
+  const handleRemoveProject = async (project: Project) => {
+    await removeProject(project.id);
+    await showToast({
+      style: Toast.Style.Success,
+      title: "Project removed",
+      message: project.name,
+    });
+  };
+
+  const handleAddProject = async () => {
+    await launchCommand({ name: "add-project", type: LaunchType.UserInitiated });
+  };
+
+  // No project configured yet
+  if (!currentProjectPath && projects.length === 0) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={Icon.Folder}
+          title="No Project Configured"
+          description="Add a monorepo project to get started."
+          actions={
+            <ActionPanel>
+              <Action
+                title="Add Project"
+                icon={Icon.Plus}
+                onAction={handleAddProject}
+              />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   return (
     <List
@@ -217,18 +261,35 @@ export default function Command() {
       searchBarPlaceholder="Search scripts... (e.g., web dev, build)"
       searchBarAccessory={
         <List.Dropdown
-          tooltip="Package Manager"
+          tooltip="Select Project"
           storeValue={false}
-          value={packageManager}
-          onChange={() => {
-            /* Read-only indicator */
-          }}
+          value={selectedProject?.id || ""}
+          onChange={handleProjectChange}
         >
-          <List.Dropdown.Item
-            title={`${packageManager} (detected)`}
-            value={packageManager}
-            icon={getPackageManagerIcon(packageManager)}
-          />
+          <List.Dropdown.Section title="Projects">
+            {projects.map((project) => (
+              <List.Dropdown.Item
+                key={project.id}
+                title={project.name}
+                value={project.id}
+                icon={Icon.Folder}
+              />
+            ))}
+          </List.Dropdown.Section>
+          <List.Dropdown.Section title="Actions">
+            <List.Dropdown.Item
+              title="Add Project..."
+              value="__add_project__"
+              icon={Icon.Plus}
+            />
+            {selectedProject && (
+              <List.Dropdown.Item
+                title={`Remove "${selectedProject.name}"`}
+                value="__remove_project__"
+                icon={Icon.Trash}
+              />
+            )}
+          </List.Dropdown.Section>
         </List.Dropdown>
       }
     >
@@ -243,6 +304,11 @@ export default function Command() {
                 title="Refresh Workspaces"
                 icon={Icon.ArrowClockwise}
                 onAction={handleRefresh}
+              />
+              <Action
+                title="Add Another Project"
+                icon={Icon.Plus}
+                onAction={handleAddProject}
               />
             </ActionPanel>
           }
@@ -303,6 +369,22 @@ export default function Command() {
                             onAction={handleRefresh}
                           />
                         </ActionPanel.Section>
+                        {selectedProject && (
+                          <ActionPanel.Section title="Project">
+                            <Action
+                              title="Add Project"
+                              icon={Icon.Plus}
+                              shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                              onAction={handleAddProject}
+                            />
+                            <Action
+                              title={`Remove "${selectedProject.name}"`}
+                              icon={Icon.Trash}
+                              style={Action.Style.Destructive}
+                              onAction={() => handleRemoveProject(selectedProject)}
+                            />
+                          </ActionPanel.Section>
+                        )}
                       </ActionPanel>
                     }
                   />
@@ -361,6 +443,22 @@ export default function Command() {
                             onAction={handleRefresh}
                           />
                         </ActionPanel.Section>
+                        {selectedProject && (
+                          <ActionPanel.Section title="Project">
+                            <Action
+                              title="Add Project"
+                              icon={Icon.Plus}
+                              shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                              onAction={handleAddProject}
+                            />
+                            <Action
+                              title={`Remove "${selectedProject.name}"`}
+                              icon={Icon.Trash}
+                              style={Action.Style.Destructive}
+                              onAction={() => handleRemoveProject(selectedProject)}
+                            />
+                          </ActionPanel.Section>
+                        )}
                       </ActionPanel>
                     }
                   />
