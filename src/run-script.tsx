@@ -16,7 +16,10 @@ import { useState, useMemo, useCallback } from "react";
 import { useWorkspaces } from "./hooks/useWorkspaces";
 import { useRecentScripts } from "./hooks/useRecentScripts";
 import { useProjects, Project } from "./hooks/useProjects";
-import { buildWorkspaceCommand, buildRootCommand } from "./lib/package-managers";
+import {
+  buildWorkspaceCommand,
+  buildRootCommand,
+} from "./lib/package-managers";
 import { runInTerminal, getFullCommand } from "./lib/terminal";
 import type { Script, PackageManager, TerminalApp } from "./lib/types";
 
@@ -61,11 +64,18 @@ function getCategoryColor(category: string): Color {
 /**
  * Build the execution command for a script.
  */
-function getScriptCommand(script: Script, packageManager: PackageManager): string {
+function getScriptCommand(
+  script: Script,
+  packageManager: PackageManager,
+): string {
   if (script.category === "root") {
     return buildRootCommand(packageManager, script.name);
   }
-  return buildWorkspaceCommand(packageManager, script.workspaceName, script.name);
+  return buildWorkspaceCommand(
+    packageManager,
+    script.workspaceName,
+    script.name,
+  );
 }
 
 /**
@@ -77,10 +87,14 @@ function getScriptKeywords(script: Script): string[] {
   const scriptTokens = script.name.split(/[:\-_]+/).filter(Boolean);
   keywords.push(...scriptTokens);
 
-  const workspaceTokens = script.workspaceName.split(/[@/:\-_]+/).filter(Boolean);
+  const workspaceTokens = script.workspaceName
+    .split(/[@/:\-_]+/)
+    .filter(Boolean);
   keywords.push(...workspaceTokens);
 
-  const displayTokens = script.workspaceDisplayName.split(/[:\-_]+/).filter(Boolean);
+  const displayTokens = script.workspaceDisplayName
+    .split(/[:\-_]+/)
+    .filter(Boolean);
   keywords.push(...displayTokens);
 
   keywords.push(script.category);
@@ -117,27 +131,31 @@ export default function Command() {
   const [forceRefresh, setForceRefresh] = useState(false);
 
   // Multi-project support
-  const { projects, selectedProject, removeProject, selectProject } = useProjects();
+  const { projects, selectedProject, removeProject, selectProject } =
+    useProjects();
 
   // Use selected project path
   const currentProjectPath = selectedProject?.path || null;
 
-  const { workspaces, scripts, packageManager, isLoading, revalidate } = useWorkspaces(
-    currentProjectPath,
-    forceRefresh
-  );
-  const { recentScripts, addRecentScript, clearRecentScripts } = useRecentScripts(currentProjectPath);
+  const { workspaces, scripts, packageManager, isLoading, revalidate } =
+    useWorkspaces(currentProjectPath, forceRefresh);
+  const { recentScripts, addRecentScript, clearRecentScripts } =
+    useRecentScripts(currentProjectPath);
 
   // Resolve recent scripts to full Script objects
   const resolvedRecentScripts = useMemo(() => {
     return recentScripts
       .map((recent) => {
         const found = scripts.find(
-          (s) => s.workspacePath === recent.workspacePath && s.name === recent.scriptName
+          (s) =>
+            s.workspacePath === recent.workspacePath &&
+            s.name === recent.scriptName,
         );
         return found ? { script: found, lastUsed: recent.lastUsed } : null;
       })
-      .filter((item): item is { script: Script; lastUsed: number } => item !== null);
+      .filter(
+        (item): item is { script: Script; lastUsed: number } => item !== null,
+      );
   }, [recentScripts, scripts]);
 
   // Group scripts by category
@@ -150,10 +168,8 @@ export default function Command() {
       groups.set(script.category, existing);
     }
 
-    const sortOrder = ["apps", "packages", "workers"];
+    const sortOrder = ["root", "apps", "packages", "workers"];
     const sortedEntries = Array.from(groups.entries()).sort(([a], [b]) => {
-      if (a === "root") return 1;
-      if (b === "root") return -1;
       const aIndex = sortOrder.indexOf(a);
       const bIndex = sortOrder.indexOf(b);
       if (aIndex === -1 && bIndex === -1) return a.localeCompare(b);
@@ -182,7 +198,7 @@ export default function Command() {
 
       await showHUD(`Running ${script.workspaceDisplayName}:${script.name}`);
     },
-    [packageManager, currentProjectPath, terminalApp, addRecentScript]
+    [packageManager, currentProjectPath, terminalApp, addRecentScript],
   );
 
   const handleCopyCommand = async (script: Script) => {
@@ -207,7 +223,10 @@ export default function Command() {
   const handleProjectChange = async (projectId: string) => {
     if (projectId === "__add_project__") {
       // Launch the Add Project command
-      await launchCommand({ name: "add-project", type: LaunchType.UserInitiated });
+      await launchCommand({
+        name: "add-project",
+        type: LaunchType.UserInitiated,
+      });
       return;
     }
     if (projectId === "__remove_project__") {
@@ -230,7 +249,10 @@ export default function Command() {
   };
 
   const handleAddProject = async () => {
-    await launchCommand({ name: "add-project", type: LaunchType.UserInitiated });
+    await launchCommand({
+      name: "add-project",
+      type: LaunchType.UserInitiated,
+    });
   };
 
   // No project configured yet
@@ -317,7 +339,10 @@ export default function Command() {
         <>
           {/* Recent Scripts Section */}
           {resolvedRecentScripts.length > 0 && (
-            <List.Section title="Recent" subtitle={`${resolvedRecentScripts.length} scripts`}>
+            <List.Section
+              title="Recent"
+              subtitle={`${resolvedRecentScripts.length} scripts`}
+            >
               {resolvedRecentScripts.map(({ script, lastUsed }) => {
                 const command = getScriptCommand(script, packageManager);
                 const scriptId = `recent:${script.workspacePath}:${script.name}`;
@@ -331,7 +356,10 @@ export default function Command() {
                     icon={{ source: Icon.Clock, tintColor: Color.Yellow }}
                     keywords={[...getScriptKeywords(script), "recent"]}
                     accessories={[
-                      { text: formatRelativeTime(lastUsed), tooltip: "Last used" },
+                      {
+                        text: formatRelativeTime(lastUsed),
+                        tooltip: "Last used",
+                      },
                       {
                         tag: {
                           value: script.category,
@@ -359,7 +387,10 @@ export default function Command() {
                             title="Clear Recent Scripts"
                             icon={Icon.Trash}
                             style={Action.Style.Destructive}
-                            shortcut={{ modifiers: ["cmd", "shift"], key: "delete" }}
+                            shortcut={{
+                              modifiers: ["cmd", "shift"],
+                              key: "delete",
+                            }}
                             onAction={clearRecentScripts}
                           />
                           <Action
@@ -374,14 +405,19 @@ export default function Command() {
                             <Action
                               title="Add Project"
                               icon={Icon.Plus}
-                              shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                              shortcut={{
+                                modifiers: ["cmd", "shift"],
+                                key: "n",
+                              }}
                               onAction={handleAddProject}
                             />
                             <Action
                               title={`Remove "${selectedProject.name}"`}
                               icon={Icon.Trash}
                               style={Action.Style.Destructive}
-                              onAction={() => handleRemoveProject(selectedProject)}
+                              onAction={() =>
+                                handleRemoveProject(selectedProject)
+                              }
                             />
                           </ActionPanel.Section>
                         )}
@@ -410,7 +446,10 @@ export default function Command() {
                     id={scriptId}
                     title={`${script.workspaceDisplayName}: ${script.name}`}
                     subtitle={command}
-                    icon={{ source: Icon.Terminal, tintColor: getCategoryColor(script.category) }}
+                    icon={{
+                      source: Icon.Terminal,
+                      tintColor: getCategoryColor(script.category),
+                    }}
                     keywords={getScriptKeywords(script)}
                     accessories={[
                       {
@@ -448,14 +487,19 @@ export default function Command() {
                             <Action
                               title="Add Project"
                               icon={Icon.Plus}
-                              shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                              shortcut={{
+                                modifiers: ["cmd", "shift"],
+                                key: "n",
+                              }}
                               onAction={handleAddProject}
                             />
                             <Action
                               title={`Remove "${selectedProject.name}"`}
                               icon={Icon.Trash}
                               style={Action.Style.Destructive}
-                              onAction={() => handleRemoveProject(selectedProject)}
+                              onAction={() =>
+                                handleRemoveProject(selectedProject)
+                              }
                             />
                           </ActionPanel.Section>
                         )}

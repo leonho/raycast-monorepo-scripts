@@ -28,7 +28,10 @@ interface UseWorkspacesResult {
  * - Now accepts projectRoot as parameter to support multi-project
  * ─────────────────────────────────────────────────
  */
-export function useWorkspaces(projectRoot: string | null, forceRefresh = false): UseWorkspacesResult {
+export function useWorkspaces(
+  projectRoot: string | null,
+  forceRefresh = false,
+): UseWorkspacesResult {
   const preferences = getPreferenceValues<Preferences>();
   const { packageManager: preferredManager, showRootScripts } = preferences;
 
@@ -37,13 +40,13 @@ export function useWorkspaces(projectRoot: string | null, forceRefresh = false):
     ? detectPackageManager(projectRoot, preferredManager).packageManager
     : "pnpm";
 
-  const {
-    data,
-    isLoading,
-    error,
-    revalidate,
-  } = useCachedPromise(
-    async (root: string | null, pm: PackageManager, includeRoot: boolean, refresh: boolean) => {
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    async (
+      root: string | null,
+      pm: PackageManager,
+      includeRoot: boolean,
+      refresh: boolean,
+    ) => {
       if (!root) return [];
 
       const result = await getWorkspaces(root, pm, includeRoot, refresh);
@@ -61,7 +64,7 @@ export function useWorkspaces(projectRoot: string | null, forceRefresh = false):
     [projectRoot, manager, showRootScripts, forceRefresh],
     {
       keepPreviousData: true,
-    }
+    },
   );
 
   // Flatten all scripts from all workspaces

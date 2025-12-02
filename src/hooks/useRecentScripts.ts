@@ -60,7 +60,7 @@ export function useRecentScripts(projectPath: string | null) {
         return [];
       }
     },
-    [projectPath]
+    [projectPath],
   );
 
   const addRecentScript = useCallback(
@@ -82,7 +82,7 @@ export function useRecentScripts(projectPath: string | null) {
       await LocalStorage.setItem(key, JSON.stringify(updated));
       revalidate();
     },
-    [projectPath, recentScripts, revalidate]
+    [projectPath, recentScripts, revalidate],
   );
 
   const clearRecentScripts = useCallback(async () => {

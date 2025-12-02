@@ -58,7 +58,8 @@ export function useProjects() {
   }, []);
 
   // Get the currently selected project
-  const selectedProject = projects?.find((p) => p.id === selectedProjectId) || projects?.[0] || null;
+  const selectedProject =
+    projects?.find((p) => p.id === selectedProjectId) || projects?.[0] || null;
 
   const addProject = useCallback(
     async (path: string, name?: string) => {
@@ -87,7 +88,7 @@ export function useProjects() {
 
       revalidateProjects();
     },
-    [projects, revalidateProjects, revalidateSelected]
+    [projects, revalidateProjects, revalidateSelected],
   );
 
   const removeProject = useCallback(
@@ -107,7 +108,7 @@ export function useProjects() {
 
       revalidateProjects();
     },
-    [projects, selectedProjectId, revalidateProjects, revalidateSelected]
+    [projects, selectedProjectId, revalidateProjects, revalidateSelected],
   );
 
   const selectProject = useCallback(
@@ -115,17 +116,19 @@ export function useProjects() {
       await LocalStorage.setItem(SELECTED_PROJECT_KEY, projectId);
       revalidateSelected();
     },
-    [revalidateSelected]
+    [revalidateSelected],
   );
 
   const renameProject = useCallback(
     async (projectId: string, newName: string) => {
       const current = projects || [];
-      const updated = current.map((p) => (p.id === projectId ? { ...p, name: newName } : p));
+      const updated = current.map((p) =>
+        p.id === projectId ? { ...p, name: newName } : p,
+      );
       await LocalStorage.setItem(PROJECTS_KEY, JSON.stringify(updated));
       revalidateProjects();
     },
-    [projects, revalidateProjects]
+    [projects, revalidateProjects],
   );
 
   return {

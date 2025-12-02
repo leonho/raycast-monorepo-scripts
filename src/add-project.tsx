@@ -25,7 +25,9 @@ interface AddProjectFormValues {
  * - Validates that the path is not already added
  * ─────────────────────────────────────────────────
  */
-export default function AddProjectCommand(props: LaunchProps<{ launchContext?: { fromDropdown?: boolean } }>) {
+export default function AddProjectCommand(
+  props: LaunchProps<{ launchContext?: { fromDropdown?: boolean } }>,
+) {
   const { projects, addProject } = useProjects();
   const [pathError, setPathError] = useState<string | undefined>();
 

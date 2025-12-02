@@ -24,7 +24,10 @@ interface PnpmWorkspaceYaml {
  * - The "workspaces" field can be an array or object with "packages" key
  * ─────────────────────────────────────────────────
  */
-function getWorkspacePatterns(projectRoot: string, manager: PackageManager): string[] {
+function getWorkspacePatterns(
+  projectRoot: string,
+  manager: PackageManager,
+): string[] {
   const config = PACKAGE_MANAGER_CONFIGS[manager];
 
   if (config.workspaceConfigSource === "pnpm-workspace.yaml") {
@@ -63,8 +66,12 @@ function getWorkspacePatterns(projectRoot: string, manager: PackageManager): str
  */
 function parsePackageJson(
   packageJsonPath: string,
-  projectRoot: string
-): { name: string; scripts: Record<string, string>; relativePath: string } | null {
+  projectRoot: string,
+): {
+  name: string;
+  scripts: Record<string, string>;
+  relativePath: string;
+} | null {
   if (!existsSync(packageJsonPath)) {
     return null;
   }
@@ -119,7 +126,7 @@ function getDisplayName(packageName: string, relativePath: string): string {
 export async function scanWorkspaces(
   projectRoot: string,
   manager: PackageManager,
-  includeRoot: boolean
+  includeRoot: boolean,
 ): Promise<Workspace[]> {
   const workspaces: Workspace[] = [];
   const patterns = getWorkspacePatterns(projectRoot, manager);
@@ -160,14 +167,16 @@ export async function scanWorkspaces(
       const category = inferCategory(parsed.relativePath);
       const displayName = getDisplayName(parsed.name, parsed.relativePath);
 
-      const scripts: Script[] = Object.entries(parsed.scripts).map(([name, command]) => ({
-        name,
-        command,
-        workspaceName: parsed.name,
-        workspacePath: parsed.relativePath,
-        workspaceDisplayName: displayName,
-        category,
-      }));
+      const scripts: Script[] = Object.entries(parsed.scripts).map(
+        ([name, command]) => ({
+          name,
+          command,
+          workspaceName: parsed.name,
+          workspacePath: parsed.relativePath,
+          workspaceDisplayName: displayName,
+          category,
+        }),
+      );
 
       if (scripts.length > 0) {
         workspaces.push({
@@ -184,16 +193,21 @@ export async function scanWorkspaces(
 
   // Include root package.json scripts if requested
   if (includeRoot) {
-    const rootParsed = parsePackageJson(join(projectRoot, "package.json"), projectRoot);
+    const rootParsed = parsePackageJson(
+      join(projectRoot, "package.json"),
+      projectRoot,
+    );
     if (rootParsed && Object.keys(rootParsed.scripts).length > 0) {
-      const scripts: Script[] = Object.entries(rootParsed.scripts).map(([name, command]) => ({
-        name,
-        command,
-        workspaceName: rootParsed.name,
-        workspacePath: ".",
-        workspaceDisplayName: "(root)",
-        category: "root",
-      }));
+      const scripts: Script[] = Object.entries(rootParsed.scripts).map(
+        ([name, command]) => ({
+          name,
+          command,
+          workspaceName: rootParsed.name,
+          workspacePath: ".",
+          workspaceDisplayName: "(root)",
+          category: "root",
+        }),
+      );
 
       workspaces.push({
         name: rootParsed.name,
@@ -220,7 +234,7 @@ export async function scanWorkspaces(
  */
 export async function getPackageJsonChecksums(
   projectRoot: string,
-  workspaces: Workspace[]
+  workspaces: Workspace[],
 ): Promise<Record<string, number>> {
   const checksums: Record<string, number> = {};
 
@@ -252,7 +266,7 @@ export async function getPackageJsonChecksums(
 export function isCacheValid(
   cache: CachedData,
   projectRoot: string,
-  manager: PackageManager
+  manager: PackageManager,
 ): boolean {
   // Check if project root or manager changed
   if (cache.projectRoot !== projectRoot || cache.packageManager !== manager) {

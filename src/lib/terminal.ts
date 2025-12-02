@@ -22,7 +22,7 @@ function escapeForAppleScript(str: string): string {
 export async function runInTerminal(
   command: string,
   projectRoot: string,
-  terminalApp: TerminalApp
+  terminalApp: TerminalApp,
 ): Promise<void> {
   // Build full command with cd, then escape for AppleScript
   const fullCommand = `cd "${projectRoot}" && ${command}`;

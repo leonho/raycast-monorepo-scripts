@@ -1,6 +1,10 @@
 import { LocalStorage } from "@raycast/api";
 import type { CachedData, PackageManager, Workspace } from "./types";
-import { scanWorkspaces, getPackageJsonChecksums, isCacheValid } from "./workspace-scanner";
+import {
+  scanWorkspaces,
+  getPackageJsonChecksums,
+  isCacheValid,
+} from "./workspace-scanner";
 
 /**
  * Generate a cache key scoped to a specific project.
@@ -15,7 +19,9 @@ function getCacheKey(projectPath: string): string {
 /**
  * Load cached workspace data from LocalStorage for a specific project.
  */
-export async function loadCache(projectPath: string): Promise<CachedData | null> {
+export async function loadCache(
+  projectPath: string,
+): Promise<CachedData | null> {
   const cacheKey = getCacheKey(projectPath);
   const cached = await LocalStorage.getItem<string>(cacheKey);
   if (!cached) {
@@ -32,7 +38,10 @@ export async function loadCache(projectPath: string): Promise<CachedData | null>
 /**
  * Save workspace data to LocalStorage for a specific project.
  */
-export async function saveCache(projectPath: string, data: CachedData): Promise<void> {
+export async function saveCache(
+  projectPath: string,
+  data: CachedData,
+): Promise<void> {
   const cacheKey = getCacheKey(projectPath);
   await LocalStorage.setItem(cacheKey, JSON.stringify(data));
 }
@@ -58,7 +67,7 @@ export async function getWorkspaces(
   projectRoot: string,
   manager: PackageManager,
   includeRoot: boolean,
-  forceRefresh = false
+  forceRefresh = false,
 ): Promise<{ workspaces: Workspace[]; fromCache: boolean }> {
   // Try to use cache
   if (!forceRefresh) {

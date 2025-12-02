@@ -1,6 +1,10 @@
 import { existsSync } from "fs";
 import { join } from "path";
-import type { PackageManager, PackageManagerConfig, DetectedEnvironment } from "./types";
+import type {
+  PackageManager,
+  PackageManagerConfig,
+  DetectedEnvironment,
+} from "./types";
 
 /**
  * Configuration for each supported package manager.
@@ -11,7 +15,10 @@ import type { PackageManager, PackageManagerConfig, DetectedEnvironment } from "
  * - The filter/workspace syntax differs: pnpm uses --filter, npm uses --workspace, yarn uses `workspace` subcommand
  * ─────────────────────────────────────────────────
  */
-export const PACKAGE_MANAGER_CONFIGS: Record<PackageManager, PackageManagerConfig> = {
+export const PACKAGE_MANAGER_CONFIGS: Record<
+  PackageManager,
+  PackageManagerConfig
+> = {
   pnpm: {
     name: "pnpm",
     lockfiles: ["pnpm-lock.yaml"],
@@ -25,7 +32,8 @@ export const PACKAGE_MANAGER_CONFIGS: Record<PackageManager, PackageManagerConfi
     workspaceConfigSource: "package.json",
     runCommand: "yarn",
     filterFlag: null, // yarn uses "yarn workspace <name> <script>" syntax
-    workspaceCommand: (workspaceName, scriptName) => `yarn workspace ${workspaceName} ${scriptName}`,
+    workspaceCommand: (workspaceName, scriptName) =>
+      `yarn workspace ${workspaceName} ${scriptName}`,
   },
   npm: {
     name: "npm",
@@ -54,7 +62,7 @@ const DETECTION_ORDER: PackageManager[] = ["bun", "pnpm", "yarn", "npm"];
  */
 export function detectPackageManager(
   projectRoot: string,
-  preferredManager: PackageManager | "auto"
+  preferredManager: PackageManager | "auto",
 ): DetectedEnvironment {
   // If user explicitly set a package manager, use it
   if (preferredManager !== "auto") {
@@ -93,7 +101,7 @@ export function detectPackageManager(
 export function buildWorkspaceCommand(
   manager: PackageManager,
   workspaceName: string,
-  scriptName: string
+  scriptName: string,
 ): string {
   const config = PACKAGE_MANAGER_CONFIGS[manager];
 
@@ -114,7 +122,10 @@ export function buildWorkspaceCommand(
 /**
  * Build the command to run a script at the root level.
  */
-export function buildRootCommand(manager: PackageManager, scriptName: string): string {
+export function buildRootCommand(
+  manager: PackageManager,
+  scriptName: string,
+): string {
   const config = PACKAGE_MANAGER_CONFIGS[manager];
 
   // yarn doesn't need "run" keyword
